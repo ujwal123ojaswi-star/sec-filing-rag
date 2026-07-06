@@ -14,6 +14,7 @@ import os
 
 import streamlit as st
 
+from app.theme import THEME_CSS
 from rag.answer import answer_question, extract_risks, summarize
 from rag.retriever import (
     fetch_section_chunks,
@@ -22,6 +23,7 @@ from rag.retriever import (
 )
 
 st.set_page_config(page_title="SEC Filing RAG Assistant", layout="wide")
+st.markdown(THEME_CSS, unsafe_allow_html=True)
 
 
 @st.cache_data(ttl=600)
