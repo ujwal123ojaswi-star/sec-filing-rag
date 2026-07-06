@@ -30,12 +30,32 @@ st.set_page_config(page_title="SEC Filing RAG Assistant", layout="wide")
 st.markdown(THEME_CSS, unsafe_allow_html=True)
 
 
-@st.cache_data(ttl=600)
 def indexed():
     try:
         return list_indexed_companies()
     except Exception:  # noqa: BLE001
         return []
+
+
+def build_index_if_missing() -> bool:
+    """Run the same steps as build.py on first load if no index exists yet
+    and the required secrets are present (e.g. injected via Streamlit Cloud's
+    Secrets manager). Returns True if a build was attempted."""
+    if not (os.getenv("SEC_USER_AGENT") and (os.getenv("GEMINI_API_KEY") or os.getenv("ANTHROPIC_API_KEY"))):
+        return False
+
+    from ingest.embed_index import index as embed_index
+    from ingest.fetch_filings import fetch_all
+    from ingest.parse_chunks import build_chunks
+
+    with st.spinner("First run: fetching filings and building the index (~1-2 min)..."):
+        fetch_all()
+        n_chunks = build_chunks()
+        if n_chunks == 0:
+            st.error("No chunks produced from the fetched filings. Check ingest/config.py.")
+            return True
+        embed_index()
+    return True
 
 
 def sources_panel(chunks: list[dict]) -> None:
@@ -51,8 +71,11 @@ def sources_panel(chunks: list[dict]) -> None:
 
 
 def require_key() -> bool:
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        st.error("Set ANTHROPIC_API_KEY in your .env to generate answers.")
+    if not (os.getenv("GEMINI_API_KEY") or os.getenv("ANTHROPIC_API_KEY")):
+        st.error(
+            "Set GEMINI_API_KEY (free, https://aistudio.google.com/apikey) or "
+            "ANTHROPIC_API_KEY in your .env / Streamlit Secrets to generate answers."
+        )
         return False
     return True
 
@@ -66,11 +89,16 @@ def main() -> None:
 
     companies = indexed()
     if not companies:
-        st.warning(
-            "No index found. Build it first: run `python build.py` from the "
-            "project folder, then reload."
-        )
-        return
+        if build_index_if_missing():
+            st.cache_data.clear()
+            companies = indexed()
+        if not companies:
+            st.warning(
+                "No index found. Set SEC_USER_AGENT and GEMINI_API_KEY (in "
+                "Streamlit Cloud: Manage app -> Settings -> Secrets) to build it "
+                "automatically, or run `python build.py` locally, then reload."
+            )
+            return
 
     company_ids = [c[0] for c in companies]
     id_to_name = {c[0]: c[1] for c in companies}
