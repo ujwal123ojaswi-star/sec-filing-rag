@@ -81,11 +81,4 @@ only the top-k chunks and instructs the model to answer from them, cite each
 claim by chunk id, and say "not in the filings" otherwise. The dashboard always
 shows the retrieved source passages next to the answer — that's the trust feature.
 
-## Limitations (and interview talking points)
 
-- Section extraction uses heading heuristics; some filings format Item 1A/Item 7
-  unusually and may fall back to less precise slices.
-- Retrieval is brute-force cosine over a few thousand chunks — perfect at this
-  scale; for millions of chunks you'd add an ANN index (e.g. DuckDB VSS / HNSW).
-- Answers are only as good as retrieval; the cited-sources panel lets a reader
-  verify every claim against the filing.
